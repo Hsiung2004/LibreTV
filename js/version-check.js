@@ -40,7 +40,7 @@ async function checkForUpdates() {
     PROXY: 'https://raw.ihtw.moe/raw.githubusercontent.com/LibreSpark/LibreTV/backup-2025/VERSION.txt',
     DIRECT: 'https://raw.githubusercontent.com/LibreSpark/LibreTV/backup-2025/VERSION.txt'
 };
-        const FETCH_TIMEOUT = 1500;
+        const FETCH_TIMEOUT = 5000;
         
         try {
             // 尝试使用代理URL获取最新版本
