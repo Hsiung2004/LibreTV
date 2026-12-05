@@ -196,8 +196,10 @@ export async function onRequest(context) {
             }
 
             // 读取响应内容为文本
-            const content = await response.text();
             const contentType = response.headers.get('Content-Type') || '';
+const content = contentType.toLowerCase().startsWith('image/')
+    ? await response.arrayBuffer()
+    : await response.text();
             logDebug(`请求成功: ${targetUrl}, Content-Type: ${contentType}, 内容长度: ${content.length}`);
             return { content, contentType, responseHeaders: response.headers }; // 同时返回原始响应头
 
@@ -426,7 +428,7 @@ export async function onRequest(context) {
         logDebug(`收到代理请求: ${targetUrl}`);
 
         // --- 缓存检查 (KV) ---
-        const cacheKey = `proxy_raw:${targetUrl}`; // 使用原始内容的缓存键
+        const cacheKey = `proxy_raw_v2:${targetUrl}`; // 使用原始内容的缓存键
         let kvNamespace = null;
         try {
             kvNamespace = env.LIBRETV_PROXY_KV;
@@ -466,6 +468,14 @@ export async function onRequest(context) {
 
         // --- 实际请求 ---
         const { content, contentType, responseHeaders } = await fetchContentWithType(targetUrl);
+        if (contentType.toLowerCase().startsWith('image/')) {
+    const imageHeaders = new Headers({
+        'Content-Type': contentType,
+        'Cache-Control': 'no-store'
+    });
+
+    return createResponse(content, 200, imageHeaders);
+}
 
         // --- 写入缓存 (KV) ---
         if (kvNamespace) {
