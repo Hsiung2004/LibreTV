@@ -407,39 +407,85 @@ function fetchDoubanTags() {
 }
 
 // 渲染热门推荐内容
-function renderRecommend(tag, pageLimit, pageStart) {
+
+let doubanRenderSequence = 0;
+
+async function renderRecommend(tag, pageLimit, pageStart) {
     const container = document.getElementById("douban-results");
     if (!container) return;
 
-    const loadingOverlayHTML = `
-        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-10">
-            <div class="flex items-center justify-center">
-                <div class="w-6 h-6 border-2 border-pink-500 border-t-transparent rounded-full animate-spin inline-block"></div>
-                <span class="text-pink-500 ml-4">加载中...</span>
-            </div>
+    const requestId = ++doubanRenderSequence;
+    const currentType = doubanMovieTvCurrentSwitch;
+    const batchSize = 16;
+    const allSubjects = [];
+    const seen = new Set();
+
+    container.innerHTML = `
+        <div class="col-span-full text-center py-8">
+            <span class="text-pink-500">載入影片中...</span>
         </div>
     `;
 
-    container.classList.add("relative");
-    container.insertAdjacentHTML('beforeend', loadingOverlayHTML);
-    
-    const target = `https://movie.douban.com/j/search_subjects?type=${doubanMovieTvCurrentSwitch}&tag=${tag}&sort=recommend&page_limit=${pageLimit}&page_start=${pageStart}`;
-    
-    // 使用通用请求函数
-    fetchDoubanData(target)
-        .then(data => {
-            renderDoubanCards(data, container);
-        })
-        .catch(error => {
-            console.error("获取豆瓣数据失败：", error);
+    try {
+        for (let i = 0; i < pageLimit; i += batchSize) {
+            const limit = Math.min(batchSize, pageLimit - i);
+            const start = pageStart + i;
+
+            const target =
+                `https://movie.douban.com/j/search_subjects` +
+                `?type=${currentType}` +
+                `&tag=${encodeURIComponent(tag)}` +
+                `&sort=recommend` +
+                `&page_limit=${limit}` +
+                `&page_start=${start}`;
+
+            const data = await fetchDoubanData(target);
+
+            if (requestId !== doubanRenderSequence) return;
+
+            const subjects = data.subjects || [];
+
+            if (subjects.length === 0) break;
+
+            for (const item of subjects) {
+                const key = item.id || item.url || item.title;
+
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    allSubjects.push(item);
+                }
+            }
+
+            if (subjects.length < limit) break;
+        }
+
+        if (requestId === doubanRenderSequence) {
+            renderDoubanCards(
+                { subjects: allSubjects.slice(0, pageLimit) },
+                container
+            );
+        }
+
+    } catch (error) {
+        if (requestId !== doubanRenderSequence) return;
+
+        console.error("取得豆瓣資料失敗：", error);
+
+        if (allSubjects.length > 0) {
+            renderDoubanCards(
+                { subjects: allSubjects },
+                container
+            );
+        } else {
             container.innerHTML = `
-                <div class="col-span-full text-center py-8">
-                    <div class="text-red-400">❌ 获取豆瓣数据失败，请稍后重试</div>
-                    <div class="text-gray-500 text-sm mt-2">提示：使用VPN可能有助于解决此问题</div>
+                <div class="col-span-full text-center py-8 text-red-400">
+                    無法取得影片資料，請稍後再試
                 </div>
             `;
-        });
+        }
+    }
 }
+
 
 async function fetchDoubanData(url) {
     // 添加超时控制
