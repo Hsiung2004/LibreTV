@@ -18,7 +18,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 function headers(res){
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('X-Frame-Options','SAMEORIGIN');
- res.setHeader('Referrer-Policy','no-referrer');
+ res.setHeader('Referrer-Policy','same-origin');
  res.setHeader('Cache-Control','private, no-store');
  res.setHeader('Content-Security-Policy',"frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:");
  if(secure)res.setHeader('Strict-Transport-Security','max-age=31536000');
@@ -77,6 +77,8 @@ async function sendPage(res,name,user){
  let html=await readFile(path.join(root,name),'utf8');
  html=html.replace(/<head(?:\s[^>]*)?>/i,m=>m+'<script>window.__SELFHOST__='+pageIdentity(user)+';</script><script src="/selfhost-client.js?v=2"></script>');
  html=html.replaceAll('{{PASSWORD}}','').replaceAll('{{ADMINPASSWORD}}','');
+ html=html.replaceAll('Pages Edition V1.1 · 自訂維護版','Self-Hosted Edition V2.0 R1');
+ html=html.replace(/<script\s+src="js\/version-check\.js(?:\?[^\"]*)?"\s*><\/script>/gi,'');
  reply(res,200,html,mime['.html']);
 }
 async function staticFile(req,res,p){
