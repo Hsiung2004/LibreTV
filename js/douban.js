@@ -602,6 +602,7 @@ function renderDoubanCards(data, container) {
                 </div>
             `;
             
+            if (window.PagesEdition) PagesEdition.addDoubanHeart(card, item, doubanMovieTvCurrentSwitch);
             fragment.appendChild(card);
         });
     }
