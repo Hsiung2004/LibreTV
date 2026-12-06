@@ -5,7 +5,7 @@ try {
     $node = (Get-Command node.exe -ErrorAction Stop).Source
     $npm = (Get-Command npm.cmd -ErrorAction Stop).Source
     $major = & $node -p "process.versions.node.split('.')[0]"
-    if ($major -ne '24') { throw 'Install Node.js 24 LTS (x64) before continuing.' }
+    if ($major -notin @('24','26')) { throw 'Install Node.js 24 or 26 LTS (x64) before continuing.' }
     Write-Host 'LibreTV Self-Hosted V2.0 R1 - isolated installation' -ForegroundColor Cyan
     if (-not (Test-Path -LiteralPath $ConfigPath)) {
         Set-PrivateAcl
