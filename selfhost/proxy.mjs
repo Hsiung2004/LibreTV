@@ -8,6 +8,18 @@ import { allowedTarget, publicIPv4 } from './security.mjs';
 const MAX_BYTES=32*1024*1024;
 const allowedType=/^(application\/(?:json|vnd\.apple\.mpegurl|x-mpegurl|octet-stream)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+|image\/(?:jpeg|png|webp|gif|avif|bmp)|text\/(?:plain|vtt))$/i;
 let active=0;
+function hostLabel(raw){try{return new URL(raw).hostname;}catch{return 'invalid-host';}}
+function proxyReason(e){
+ if(e?.message==='Target not approved')return 'HOST_NOT_APPROVED';
+ if(e?.message==='Nonpublic destination')return 'DNS_NONPUBLIC_OR_EMPTY';
+ if(e?.message==='Too many redirects')return 'REDIRECT_LIMIT';
+ if(e?.message==='Invalid redirect')return 'INVALID_REDIRECT';
+ if(e?.message==='upstream deadline'||e?.message==='upstream timeout')return 'UPSTREAM_TIMEOUT';
+ if(e?.message==='response size limit')return 'RESPONSE_TOO_LARGE';
+ const code=String(e?.code||'');
+ return /^[A-Z][A-Z0-9_]{1,60}$/.test(code)?code:'UPSTREAM_CONNECTION_ERROR';
+}
+
 function requestPinned(u,ip){
  return new Promise((resolve,reject)=>{
   const client=u.protocol==='https:'?https:http;
@@ -39,7 +51,7 @@ export async function proxyRequest(raw,res,hosts){
  try{
   upstream=await open(raw,hosts);
   const code=upstream.statusCode||502;
-  if(code<200||code>=300){upstream.destroy();res.writeHead(code===429?429:502,{'Content-Type':'text/plain; charset=utf-8'});res.end('Upstream unavailable');return;}
+  if(code<200||code>=300){upstream.destroy();console.warn('[LibreTV proxy] '+hostLabel(raw)+' UPSTREAM_HTTP_'+code);res.writeHead(code===429?429:502,{'Content-Type':'text/plain; charset=utf-8','X-LibreTV-Proxy-Reason':'UPSTREAM_HTTP_'+code});res.end('Upstream HTTP '+code);return;}
   const type=String(upstream.headers['content-type']||'').split(';')[0].trim().toLowerCase();
   const len=Number(upstream.headers['content-length']);
   if(!allowedType.test(type)||len>MAX_BYTES||String(upstream.headers['content-encoding']||'identity')!=='identity'){
@@ -52,6 +64,6 @@ export async function proxyRequest(raw,res,hosts){
   let total=0;
   const limiter=new Transform({transform(chunk,enc,cb){total+=chunk.length;if(total>MAX_BYTES)cb(Error('response size limit'));else cb(null,chunk);}});
   await pipeline(upstream,limiter,res);
- }catch(e){upstream?.destroy();if(!res.headersSent){res.writeHead(502,{'Content-Type':'text/plain; charset=utf-8'});res.end('Proxy request denied or unavailable');}else res.destroy();}
+ }catch(e){upstream?.destroy();const reason=proxyReason(e);console.warn('[LibreTV proxy] '+hostLabel(raw)+' '+reason);if(!res.headersSent){res.writeHead(502,{'Content-Type':'text/plain; charset=utf-8','X-LibreTV-Proxy-Reason':reason});res.end('Proxy failure: '+reason);}else res.destroy();}
  finally{active--;}
 }
