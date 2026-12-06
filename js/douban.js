@@ -55,6 +55,10 @@ const doubanPageSize = 48; // 一次显示的项目数量
 
 // 初始化豆瓣功能
 function initDouban() {
+    // Initialize before reading the preference; preserve an explicit disabled choice.
+    if (localStorage.getItem('doubanEnabled') === null) {
+        localStorage.setItem('doubanEnabled', 'true');
+    }
     // 设置豆瓣开关的初始状态
     const doubanToggle = document.getElementById('doubanToggle');
     if (doubanToggle) {
@@ -87,8 +91,7 @@ function initDouban() {
             updateDoubanVisibility();
         });
         
-        // 初始更新显示状态
-        updateDoubanVisibility();
+        // Initial visibility is updated once, after tags and controls are ready.
 
         // 滚动到页面顶部
         window.scrollTo(0, 0);
@@ -106,10 +109,8 @@ function initDouban() {
     // 换一批按钮事件监听
     setupDoubanRefreshBtn();
     
-    // 初始加载热门内容
-    if (localStorage.getItem('doubanEnabled') === 'true') {
-        renderRecommend(doubanCurrentTag, doubanPageSize, doubanPageStart);
-    }
+    // Initial visibility and loading, once only.
+    updateDoubanVisibility();
 }
 
 // 根据设置更新豆瓣区域的显示状态
