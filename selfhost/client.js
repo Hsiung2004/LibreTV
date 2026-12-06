@@ -12,8 +12,9 @@
  proto.removeItem=function(k){return remove.call(this,prefix+String(k));};
  proto.clear=function(){for(let i=length.call(this)-1;i>=0;i--){const k=key.call(this,i);if(k?.startsWith(prefix))remove.call(this,k);}};
  window.LibreTVAccount={user,async request(path,options={}){
-  const r=await fetch(path,{...options,credentials:'same-origin',cache:'no-store'});
-  if(r.status===401){location.assign('/login');throw Error('Session expired');}
+  const headers=new Headers(options.headers||{});headers.set('X-LibreTV-Account',user.id);
+  const r=await fetch(path,{...options,headers,credentials:'same-origin',cache:'no-store'});
+  if(r.status===401||r.status===412){location.assign('/login');throw Error('Session expired or account changed');}
   return r;
  }};
  function safeReturn(){if(!location.pathname.startsWith('/player'))return;const p=new URLSearchParams(location.search);const r=p.get('returnUrl');if(!r)return;try{const u=new URL(decodeURIComponent(r),location.origin);if(u.origin===location.origin&&['http:','https:'].includes(u.protocol))return;}catch{}p.delete('returnUrl');history.replaceState(null,'',location.pathname+'?'+p.toString());}
