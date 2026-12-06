@@ -143,6 +143,7 @@ const mount = function mount(M) {
   }
   function renderSearch(){
     const results=document.getElementById("results");if(!results)return;
+    results.className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3";
     let groups=M.groups(state.rows,state.query,state.mode==="fuzzy");
     const years=[...new Set(groups.map(g=>g.year).filter(Boolean))].sort((a,b)=>Number(b)-Number(a));
     const kinds=[...new Set(groups.map(g=>g.kind))];
@@ -202,7 +203,7 @@ const mount = function mount(M) {
     const title=String(item.title||"").trim();if(!title)return;
     const g={title,year:M.year(item.year),kind:type==="tv"?"電視劇":"電影",cover:String(item.cover||""),sources:[]};
     const b=heart(g);b.className="absolute top-2 right-2 z-10 bg-black/80 text-white rounded px-2 py-1 text-xs";const image=cardEl.firstElementChild;if(image)image.append(b);
-    const im=image?.querySelector("img");if(im)im.addEventListener("error",()=>{im.onerror=null;im.remove();const fallback=node("div","absolute inset-0 flex items-center justify-center text-xs text-gray-400","暫無封面");image.prepend(fallback);},{once:false}); 
+    const im=image?.querySelector("img");if(im){im.onerror=null;im.addEventListener("error",()=>{im.remove();const fallback=node("div","absolute inset-0 flex items-center justify-center text-xs text-gray-400","暫無封面");image.prepend(fallback);},{once:true});} 
   }
   function playerItem(){
     const p=new URLSearchParams(location.search),title=p.get("title")||(typeof currentVideoTitle!=="undefined"?currentVideoTitle:"");const id=p.get("id")||"",code=p.get("source_code")||p.get("source")||"";
