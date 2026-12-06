@@ -23,3 +23,7 @@ coverage
 *.sln
 *.sw?
 .env
+
+# Self-hosted database credentials and backups (never commit)
+/private/
+/selfhost/.env
