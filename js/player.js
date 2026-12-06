@@ -1515,7 +1515,7 @@ async function showSwitchResourceModal() {
     const modalTitle = document.getElementById('modalTitle');
     const modalContent = document.getElementById('modalContent');
 
-    modalTitle.innerHTML = `<span class="break-words">${currentVideoTitle}</span>`;
+    modalTitle.textContent = currentVideoTitle;
     modalContent.innerHTML = '<div style="text-align:center;padding:20px;color:#aaa;grid-column:1/-1;">正在加载资源列表...</div>';
     modal.classList.remove('hidden');
 
@@ -1532,17 +1532,13 @@ async function showSwitchResourceModal() {
     });
     let allResults = {};
     await Promise.all(resourceOptions.map(async (opt) => {
-        let queryResult = await searchByAPIAndKeyWord(opt.key, currentVideoTitle);
+        let queryResult = await searchByAPIAndKeyWord(opt.key, currentVideoTitle, 8);
         if (queryResult.length == 0) {
             return 
         }
-        // 优先取完全同名资源，否则默认取第一个
-        let result = queryResult[0]
-        queryResult.forEach((res) => {
-            if (res.vod_name == currentVideoTitle) {
-                result = res;
-            }
-        })
+        const normalize = s => Array.from(String(s||'').normalize('NFKC')).map(c=>window.LibreTVTraditionalMap?.[c]||c).join('').toLowerCase().replace(/[\p{P}\p{S}\s]+/gu,'');
+        const result = queryResult.find(r=>normalize(r.vod_name)===normalize(currentVideoTitle));
+        if(!result||!/^\w[\w-]*$/.test(String(result.vod_id))||!/^\w[\w-]*$/.test(String(opt.key)))return;
         allResults[opt.key] = result;
     }));
 
@@ -1562,42 +1558,17 @@ async function showSwitchResourceModal() {
         return indexA - indexB;
     });
 
-    // 渲染资源列表
-    let html = '<div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 p-4">';
-    
-    for (const [sourceKey, result] of sortedResults) {
-        if (!result) continue;
-        
-        // 修复 isCurrentSource 判断，确保类型一致
-        const isCurrentSource = String(sourceKey) === String(currentSourceCode) && String(result.vod_id) === String(currentVideoId);
-        const sourceName = resourceOptions.find(opt => opt.key === sourceKey)?.name || '未知资源';
-        
-        html += `
-            <div class="relative group ${isCurrentSource ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:scale-105 transition-transform'}" 
-                 ${!isCurrentSource ? `onclick="switchToResource('${sourceKey}', '${result.vod_id}')"` : ''}>
-                <div class="aspect-[2/3] rounded-lg overflow-hidden bg-gray-800">
-                    <img src="${result.vod_pic}" 
-                         alt="${result.vod_name}"
-                         class="w-full h-full object-cover"
-                         onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjY2IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiByeD0iMiIgcnk9IjIiPjwvcmVjdD48cGF0aCBkPSJNMjEgMTV2NGEyIDIgMCAwIDEtMiAySDVhMiAyIDAgMCAxLTItMnYtNCI+PC9wYXRoPjxwb2x5bGluZSBwb2ludHM9IjE3IDggMTIgMyA3IDgiPjwvcG9seWxpbmU+PHBhdGggZD0iTTEyIDN2MTIiPjwvcGF0aD48L3N2Zz4='">
-                </div>
-                <div class="mt-1">
-                    <div class="text-xs font-medium text-gray-200 truncate">${result.vod_name}</div>
-                    <div class="text-[10px] text-gray-400">${sourceName}</div>
-                </div>
-                ${isCurrentSource ? `
-                    <div class="absolute inset-0 flex items-center justify-center">
-                        <div class="bg-black bg-opacity-50 rounded-lg px-2 py-0.5 text-xs text-white">
-                            当前播放
-                        </div>
-                    </div>
-                ` : ''}
-            </div>
-        `;
+    const grid=document.createElement('div');grid.className='grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 p-4';
+    for(const [sourceKey,result] of sortedResults){
+      if(!result)continue;
+      const current=String(sourceKey)===String(currentSourceCode)&&String(result.vod_id)===String(currentVideoId);
+      const b=document.createElement('button');b.type='button';b.className='bg-[#222] text-white p-3 rounded-lg text-left break-words';b.disabled=current;
+      b.textContent=String(result.vod_name||'')+' · '+String(resourceOptions.find(x=>x.key===sourceKey)?.name||'來源')+(current?'（目前播放）':'');
+      if(!current)b.addEventListener('click',()=>switchToResource(sourceKey,result.vod_id));
+      grid.append(b);
     }
-    
-    html += '</div>';
-    modalContent.innerHTML = html;
+    if(!grid.children.length)grid.textContent='未找到完全同名的可切換來源';
+    modalContent.replaceChildren(grid);
 }
 
 // 切换资源的函数
