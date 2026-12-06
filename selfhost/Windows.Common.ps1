@@ -14,14 +14,17 @@ function Read-Default([string]$Prompt,[string]$Default) {
 function Set-PrivateAcl {
     if (-not (Test-Path -LiteralPath $Private)) { New-Item -ItemType Directory -Path $Private | Out-Null }
     if ((Get-Item -LiteralPath $Private).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Private directory must not be a junction or symlink.' }
-    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl = [Security.AccessControl.DirectorySecurity]::new()
     $acl.SetAccessRuleProtection($true,$false)
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User
     $acl.SetOwner($identity)
     foreach ($sid in @($identity.Value,'S-1-5-18','S-1-5-32-544') | Select-Object -Unique) {
-        $rule = New-Object Security.AccessControl.FileSystemAccessRule(
-            (New-Object Security.Principal.SecurityIdentifier($sid)),
-            'FullControl','ContainerInherit,ObjectInherit','None','Allow')
+        $rule = [Security.AccessControl.FileSystemAccessRule]::new(
+            [Security.Principal.SecurityIdentifier]::new($sid),
+            [Security.AccessControl.FileSystemRights]::FullControl,
+            ([Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [Security.AccessControl.InheritanceFlags]::ObjectInherit),
+            [Security.AccessControl.PropagationFlags]::None,
+            [Security.AccessControl.AccessControlType]::Allow)
         $acl.AddAccessRule($rule)
     }
     Set-Acl -LiteralPath $Private -AclObject $acl
