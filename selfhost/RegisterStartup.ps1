@@ -6,7 +6,7 @@ if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) { throw 'Ta
 Write-Host 'Run as administrator to register the task. Use a dedicated, low-privilege Windows service account, NOT SYSTEM or a domain administrator.'
 $cred = Get-Credential -Message 'Windows account for LibreTV startup task'
 if (-not $cred) { exit 0 }
-$sid = (New-Object Security.Principal.NTAccount($cred.UserName)).Translate([Security.Principal.SecurityIdentifier]).Value
+$sid = ([Security.Principal.NTAccount]::new($cred.UserName)).Translate([Security.Principal.SecurityIdentifier]).Value
 if ($sid -eq 'S-1-5-18') { throw 'SYSTEM is not allowed.' }
 if ((Read-Host "Grant $($cred.UserName) read access to LibreTV private config and register startup? Type YES") -cne 'YES') { exit 0 }
 & icacls.exe $Private /grant:r "*$($sid):(OI)(CI)RX" | Out-Null
