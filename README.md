@@ -1,3 +1,5 @@
+> **Windows Server 自架版 V2.0 R1（開發驗證版）**：此分支使用新的伺服器端帳號及 MariaDB 架構。請依 [繁體中文安裝說明](selfhost/README_zh-TW.md) 使用 selfhost/Install.bat，不要依下方原版部署指令啟動，也不要將此分支部署到 Cloudflare Pages。
+
 # LibreTV - 免费在线视频搜索与观看平台
 
 <div align="center">
