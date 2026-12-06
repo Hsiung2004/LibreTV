@@ -72,13 +72,45 @@ const mount = function mount(M) {
   const button=(text,fn,cls=buttonClass)=>{const e=node("button",cls,text);e.type="button";e.addEventListener("click",fn);return e;};
   function notify(msg,type="info"){if(typeof showToast==="function")showToast(msg,type);else console.info(msg);}
   function authorized(){if(typeof window.isPasswordProtected==="function"&&window.isPasswordProtected()&&!window.isPasswordVerified?.()){if(typeof showPasswordModal==="function")showPasswordModal();return false;}return true;}
+  let cloudItems=[],cloudRevision=0,cloudReady=false,cloudBusy=false;
+  const cloud=()=>window.LibreTVAccount;
   function read(){
+    if(cloud())return cloudItems.map(M.cleanItem).filter(Boolean);
     try {const value=JSON.parse(localStorage.getItem(STORE)||"[]");return Array.isArray(value)?value.map(M.cleanItem).filter(Boolean).slice(0,1000):[];}catch{return [];}
   }
-  function write(items){try{localStorage.setItem(STORE,JSON.stringify(items.slice(0,1000)));refreshHearts();if(dialog?.open)renderFavorites();return true;}catch{notify("無法儲存收藏，請確認瀏覽器儲存空間","error");return false;}}
-  function toggle(item){if(!authorized())return;const value=M.cleanItem(item);if(!value)return;const list=read(),key=M.itemKey(value),i=list.findIndex(x=>M.itemKey(x)===key);
-    if(i>=0){list.splice(i,1);if(write(list))notify("已取消收藏","success");}
-    else{if(list.length>=1000){notify("收藏已達 1000 部，請先移除部分收藏","warning");return;}list.unshift(value);if(write(list))notify("已加入我的最愛","success");}}
+  function repaint(){refreshHearts();if(dialog?.open)renderFavorites();}
+  async function refreshCloud(){
+    if(!cloud())return true;
+    if(cloudBusy)return false;
+    cloudBusy=true;
+    try{
+      const r=await cloud().request('/account/favorites');if(!r.ok)throw Error();
+      const d=await r.json();cloudRevision=d.revision;cloudItems=(d.items||[]).map(M.cleanItem).filter(Boolean);cloudReady=true;repaint();return true;
+    }catch{notify("無法讀取雲端收藏，請確認連線後重試","error");return false;}
+    finally{cloudBusy=false;}
+  }
+  async function write(items){
+    if(cloud()){
+      if(cloudBusy||!cloudReady){notify("收藏尚未同步，請稍後再試","warning");return false;}
+      cloudBusy=true;let conflict=false;
+      try{
+        const r=await cloud().request('/account/favorites',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:cloudRevision,items:items.slice(0,1000)})});
+        if(r.status===409){conflict=true;return false;}
+        if(!r.ok)throw Error();
+        const d=await r.json();cloudRevision=d.revision;cloudItems=d.items.map(M.cleanItem).filter(Boolean);repaint();return true;
+      }catch{notify("雲端收藏儲存失敗，原有資料未被本機覆蓋","error");return false;}
+      finally{cloudBusy=false;if(conflict){await refreshCloud();notify("其他裝置已更新收藏，已重新讀取，請再操作一次","warning");}}
+    }
+    try{localStorage.setItem(STORE,JSON.stringify(items.slice(0,1000)));repaint();return true;}catch{notify("無法儲存收藏，請確認瀏覽器儲存空間","error");return false;}
+  }
+  async function toggle(item){
+    if(!authorized())return;
+    if(cloud()&&!cloudReady&&!await refreshCloud())return;
+    if(cloudBusy){notify("收藏同步中，請稍後再試","info");return;}
+    const value=M.cleanItem(item);if(!value)return;const list=read(),key=M.itemKey(value),i=list.findIndex(x=>M.itemKey(x)===key);
+    if(i>=0){list.splice(i,1);if(await write(list))notify("已取消收藏","success");}
+    else{if(list.length>=1000){notify("收藏已達 1000 部，請先移除部分收藏","warning");return;}list.unshift(value);if(await write(list))notify("已加入我的最愛","success");}
+  }
   function heart(item){
     const b=button("♡ 收藏",e=>{e.stopPropagation();toggle(item);});
     b.dataset.pagesFavorite=M.itemKey(item);b.setAttribute("aria-label","收藏 "+item.title);refreshHeart(b,new Set(read().map(M.itemKey)));return b;
@@ -172,24 +204,28 @@ const mount = function mount(M) {
     dialogBody.replaceChildren();if(!list.length){dialogBody.append(node("p","col-span-full py-8 text-center text-gray-400","目前沒有符合條件的收藏"));return;}
     list.forEach(g=>dialogBody.append(card(g,true)));
   }
-  function exportFavorites(){
+  async function exportFavorites(){
     if(!authorized())return;
+    if(cloud()&&!cloudReady&&!await refreshCloud())return;
     const u=URL.createObjectURL(new Blob([JSON.stringify({format:"LibreTV-favorites-v1",items:read()},null,2)],{type:"application/json"}));const a=node("a");a.href=u;a.download="LibreTV-favorites.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
   }
   async function importFavorites(file){
     if(!file||!authorized())return;
     try{if(file.size>4*1024*1024)throw Error("檔案過大");const data=JSON.parse(await file.text());if(data.format!=="LibreTV-favorites-v1"||!Array.isArray(data.items))throw Error("格式不符");
+      if(cloud()&&!cloudReady&&!await refreshCloud())return;
+      if(cloudBusy){notify("收藏同步中，請稍後再試","info");return;}
       const list=read(),keys=new Set(list.map(M.itemKey));let n=0;
       for(const raw of data.items.slice(0,1000)){const x=M.cleanItem(raw);if(!x||keys.has(M.itemKey(x))||list.length>=1000)continue;keys.add(M.itemKey(x));list.push(x);n++;}
-      if(write(list))notify("已匯入 "+n+" 部收藏","success");
+      if(await write(list))notify("已匯入 "+n+" 部收藏","success");
     }catch(e){notify("匯入失敗："+e.message,"error");}
   }
-  function openFavorites(){
+  async function openFavorites(){
     if(!authorized())return;
+    if(cloud()&&!await refreshCloud()&&!cloudReady)return;
     if(!dialog){
       dialog=node("dialog","bg-[#151922] text-white rounded-xl border border-gray-700 p-4 w-[94vw] max-w-6xl max-h-[90vh] overflow-auto");
       const header=node("div","flex items-center justify-between mb-4");header.append(node("h2","font-bold text-xl","♥ 我的最愛"),button("關閉",()=>dialog.close()));dialog.append(header);
-      dialog.append(node("p","text-xs text-gray-400 mb-3","收藏儲存在目前瀏覽器與網域，可匯出備份或在其他裝置匯入。"));
+      dialog.append(node("p","text-xs text-gray-400 mb-3",cloud()?"收藏儲存在個人帳號，跨裝置登入可同步；支援 JSON 備份。":"收藏儲存在目前瀏覽器與網域，可匯出備份或在其他裝置匯入。"));
       const bar=node("div","flex flex-wrap gap-2 mb-4");favFilter=node("input",filterClass);favFilter.placeholder="搜尋收藏片名";favFilter.setAttribute("aria-label","搜尋收藏");favFilter.addEventListener("input",renderFavorites);
       const type=select("收藏類型",[["","全部類型"],...["電影","電視劇","動畫","綜藝","紀錄片","其他"].map(x=>[x,x])],renderFavorites,"");type.id="pagesFavType";
       const sort=select("收藏排序",[["recent","最近收藏"],["title","片名"]],renderFavorites,"recent");sort.id="pagesFavSort";
@@ -217,7 +253,9 @@ const mount = function mount(M) {
     const history=document.getElementById("recentSearches");if(history){homeButton=button("♥ 我的最愛",openFavorites);homeButton.className=buttonClass+" mb-2";const bar=node("div","mt-3 flex justify-end");bar.append(homeButton);history.before(bar);}
     const video=document.getElementById("videoTitle");if(video){const item=playerItem();if(item){const b=heart(item);video.after(b);}}
     refreshHearts();
+    if(cloud())refreshCloud();
   }
+  window.addEventListener("focus",()=>{if(cloud())refreshCloud();});
   window.addEventListener("storage",e=>{if(e.key===STORE){refreshHearts();if(dialog?.open)renderFavorites();}});
   document.addEventListener("DOMContentLoaded",init);
   return {showSearch,addDoubanHeart,variants:M.variants,openFavorites};
