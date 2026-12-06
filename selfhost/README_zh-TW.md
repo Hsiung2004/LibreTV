@@ -5,7 +5,7 @@
 ## 安裝前
 
 - Windows Server 2022 / 2025 x64，建議獨立 VM 或隔離網段。其他 Windows 版本未驗證。
-- Node.js 24 LTS x64（https://nodejs.org/），安裝後可使用 node.exe 與 npm.cmd。
+- Node.js 24 或 26 LTS x64（https://nodejs.org/），安裝後可使用 node.exe 與 npm.cmd。
 - 已安裝 MariaDB，建議受支援版本；此版使用 MariaDB Node.js Connector 3.5.5。初次安裝需要連線 npm，套件鎖定檔會在安裝時生成。
 - 建議解壓完整 GitHub 分支 ZIP 到 D:\LibreTV。不要覆蓋任何既有系統，不要將資料庫或原始碼目錄共用給其他應用程式。
 - TCP 18090 預設僅監聽 127.0.0.1。第一次測試不要開放外部連接埠。
@@ -70,4 +70,4 @@ BAT 僅在自己的 PowerShell 程序使用 ExecutionPolicy Bypass，不修改�
 5. 測試帳號停權、Session 撤銷、資料庫備份及開機排程。
 6. 驗證 HTTPS Cookie、Origin 檢查、內網代理阻擋、private/config.json 不可透過 HTTP 下載。
 
-開發端已對與 GitHub blob 完全一致的 security.mjs、security.test.mjs 執行 Node.js 22.16.0 單元測試，四組測試通過。目標 Node.js 24、MariaDB 連線、Windows PowerShell/排程、瀏覽器整合及第三方來源仍須實機驗證。
+開發端已對與 GitHub blob 完全一致的 security.mjs、security.test.mjs 執行 Node.js 22.16.0 單元測試，四組測試通過。目標 Node.js 24/26、MariaDB 連線、Windows PowerShell/排程、瀏覽器整合及第三方來源仍須實機驗證。
