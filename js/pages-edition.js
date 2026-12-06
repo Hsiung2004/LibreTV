@@ -86,7 +86,7 @@ const mount = function mount(M) {
   function refreshHeart(b,keys){const yes=keys.has(b.dataset.pagesFavorite);b.textContent=yes?"♥ 已收藏":"♡ 收藏";b.setAttribute("aria-pressed",String(yes));b.style.color=yes?"#f472b6":"";}
   function refreshHearts(){const list=read(),keys=new Set(list.map(M.itemKey));document.querySelectorAll("[data-pages-favorite]").forEach(b=>refreshHeart(b,keys));if(homeButton)homeButton.textContent="♥ 我的最愛 ("+list.length+")";}
   function imageUrl(raw){
-    try{const u=new URL(raw,location.origin);if(!["http:","https:"].includes(u.protocol))return "";if(u.origin===location.origin&&u.pathname.startsWith("/proxy/"))return u.href;if(/^img\d*\.doubanio\.com$/i.test(u.hostname))return "/proxy/"+encodeURIComponent(u.href)+"?v=pages11";return u.protocol==="https:"?u.href:"";}catch{return "";}
+    try{if(!/^https?:\/\//i.test(String(raw||"")))return "";const u=new URL(raw);if(/^img\d*\.doubanio\.com$/i.test(u.hostname))return "/proxy/"+encodeURIComponent(u.href)+"?v=pages11";return u.protocol==="https:"&&u.origin!==location.origin?u.href:"";}catch{return "";}
   }
   function poster(item){
     const box=node("div","relative w-full aspect-[2/3] bg-[#242936] overflow-hidden");
