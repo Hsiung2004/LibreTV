@@ -115,6 +115,7 @@ async function handler(req,res){
  if(p==='/login'&&method==='POST'){await login(req,res);return;}
  const user=await getUser(req);
  if(!user){if(method==='GET'&&(p==='/'||p==='/index.html'||p==='/player.html'||p==='/watch.html'||p==='/about.html'||p.startsWith('/s=')))redirect(res,'/login');else json(res,401,{error:'Login required'});return;}
+ if(p.startsWith('/account/')&&req.headers['x-libretv-account']!==user.id){json(res,412,{error:'Account changed; reload required'});return;}
  if(p==='/account/me'&&method==='GET'){json(res,200,user);return;}
  if(p==='/account/logout'&&method==='POST'){
   if(!sameOrigin(req)){reply(res,403,'Origin denied');return;}
